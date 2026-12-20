@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 640" width="1120" height="640" font-family="Inter, Segoe UI, sans-serif">
   <rect width="1120" height="640" fill="#fafaf9" rx="18"/>
   <text x="560" y="42" text-anchor="middle" font-size="22" font-weight="700" fill="#1c1917">Shaadi Seating Solver — AWS Serverless Architecture</text>
-  <text x="560" y="66" text-anchor="middle" font-size="13" fill="#57534e">AWS Amplify · HTTP API · Step Functions · OR-Tools CP-SAT Container Lambda · Amazon Bedrock · DynamoDB · SNS</text>
+  <text x="560" y="66" text-anchor="middle" font-size="13" fill="#57534e">AWS Amplify · HTTP API · Step Functions · OR-Tools CP-SAT Container Lambda · DynamoDB · SNS · CloudWatch</text>
 
   <!-- Frontend & Edge -->
   <rect x="40" y="100" width="220" height="170" rx="14" fill="#fffbeb" stroke="#d97706" stroke-width="2"/>
@@ -26,11 +26,11 @@
   <text x="610" y="214" text-anchor="middle" font-size="11" fill="#44403c">Presigned S3 + Textract</text>
 
   <!-- S3 + Textract -->
-  <rect x="745" y="120" width="175" height="130" rx="14" fill="#f0fdfa" stroke="#0d9488" stroke-width="2"/>
-  <text x="832" y="152" text-anchor="middle" font-size="14" font-weight="700" fill="#115e59">S3 + Textract</text>
-  <text x="832" y="174" text-anchor="middle" font-size="11" fill="#44403c">Guest List Photo/PDF</text>
-  <text x="832" y="194" text-anchor="middle" font-size="11" fill="#44403c">Presigned Upload</text>
-  <text x="832" y="214" text-anchor="middle" font-size="11" fill="#44403c">Row Extraction [P1]</text>
+  <rect x="745" y="120" width="175" height="130" rx="14" fill="#f0fdfa" stroke="#0d9488" stroke-width="2" stroke-dasharray="5 3"/>
+  <text x="832" y="152" text-anchor="middle" font-size="14" font-weight="700" fill="#115e59">S3 + Textract [P1]</text>
+  <text x="832" y="174" text-anchor="middle" font-size="11" fill="#44403c">Optional Photo/PDF OCR</text>
+  <text x="832" y="194" text-anchor="middle" font-size="11" fill="#44403c">Presigned S3 Bucket</text>
+  <text x="832" y="214" text-anchor="middle" font-size="11" fill="#44403c">(Feature-Gated)</text>
 
   <!-- Step Functions Container -->
   <rect x="40" y="305" width="1040" height="225" rx="16" fill="#ffffff" stroke="#b91c1c" stroke-width="2"/>
@@ -40,10 +40,10 @@
   <text x="137" y="384" text-anchor="middle" font-size="12" font-weight="700" fill="#9a3412">ValidateInput</text>
   <text x="137" y="403" text-anchor="middle" font-size="10" fill="#57534e">Lambda + Prechecks</text>
 
-  <rect x="235" y="355" width="165" height="72" rx="10" fill="#faf5ff" stroke="#7e22ce" stroke-width="1.5"/>
+  <rect x="235" y="355" width="165" height="72" rx="10" fill="#faf5ff" stroke="#7e22ce" stroke-width="1.5" stroke-dasharray="5 3"/>
   <text x="317" y="382" text-anchor="middle" font-size="12" font-weight="700" fill="#6b21a8">ParseRulesWithBedrock</text>
-  <text x="317" y="400" text-anchor="middle" font-size="10" fill="#57534e">Choice + Retry/Catch</text>
-  <text x="317" y="414" text-anchor="middle" font-size="10" fill="#57534e">Amazon Bedrock Converse</text>
+  <text x="317" y="400" text-anchor="middle" font-size="10" fill="#57534e">Choice + Retry/Catch [P1]</text>
+  <text x="317" y="414" text-anchor="middle" font-size="10" fill="#57534e">Optional NL Fallback</text>
 
   <rect x="425" y="355" width="180" height="72" rx="10" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
   <text x="515" y="382" text-anchor="middle" font-size="12" font-weight="700" fill="#92400e">SolveSeating</text>
