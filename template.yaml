@@ -1,0 +1,338 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Shaadi Seating Solver - AWS Step Functions + OR-Tools CP-SAT + Bedrock + DynamoDB
+
+Parameters:
+  AllowedOrigin:
+    Type: String
+    Default: '*'
+    Description: CORS allowed origin (set to Amplify Hosting URL in production)
+  BedrockModelId:
+    Type: String
+    Default: 'amazon.nova-lite-v1:0'
+    Description: Amazon Bedrock Converse API model ID
+  BedrockRegion:
+    Type: String
+    Default: 'ap-south-1'
+    Description: AWS region for Bedrock Runtime calls
+  NotificationEmail:
+    Type: String
+    Default: ''
+    Description: Optional email address to subscribe for SNS plan update alerts
+
+Conditions:
+  HasNotificationEmail: !Not [!Equals [!Ref NotificationEmail, '']]
+
+Globals:
+  Function:
+    Timeout: 25
+    MemorySize: 256
+    Runtime: python3.12
+    Environment:
+      Variables:
+        TABLE_NAME: !Ref ShaadiTable
+
+Resources:
+  ShaadiTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+        - AttributeName: SK
+          AttributeType: S
+        - AttributeName: GSI1PK
+          AttributeType: S
+        - AttributeName: GSI1SK
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+        - AttributeName: SK
+          KeyType: RANGE
+      GlobalSecondaryIndexes:
+        - IndexName: GSI1
+          KeySchema:
+            - AttributeName: GSI1PK
+              KeyType: HASH
+            - AttributeName: GSI1SK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+
+  UploadBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      LifecycleConfiguration:
+        Rules:
+          - Id: ExpireGuestUploads
+            Status: Enabled
+            ExpirationInDays: 7
+      CorsConfiguration:
+        CorsRules:
+          - AllowedHeaders: ['*']
+            AllowedMethods: [PUT, GET]
+            AllowedOrigins:
+              - !Ref AllowedOrigin
+            MaxAge: 300
+
+  NotificationTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      DisplayName: Shaadi Seating Solver Alerts
+
+  NotificationEmailSubscription:
+    Type: AWS::SNS::Subscription
+    Condition: HasNotificationEmail
+    Properties:
+      TopicArn: !Ref NotificationTopic
+      Protocol: email
+      Endpoint: !Ref NotificationEmail
+
+  ValidateFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: backend/
+      Handler: functions.validate.handler.lambda_handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ShaadiTable
+
+  ParseRulesFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: backend/
+      Handler: functions.parse_rules.handler.lambda_handler
+      Timeout: 30
+      Environment:
+        Variables:
+          BEDROCK_MODEL_ID: !Ref BedrockModelId
+          BEDROCK_REGION: !Ref BedrockRegion
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ShaadiTable
+        - Statement:
+            - Effect: Allow
+              Action:
+                - bedrock:InvokeModel
+                - bedrock:Converse
+              Resource:
+                - 'arn:aws:bedrock:*::foundation-model/*'
+                - !Sub 'arn:aws:bedrock:${BedrockRegion}:${AWS::AccountId}:inference-profile/*'
+
+  SolveFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      PackageType: Image
+      Architectures:
+        - x86_64
+      MemorySize: 2048
+      Timeout: 60
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ShaadiTable
+    Metadata:
+      Dockerfile: functions/solve/Dockerfile
+      DockerContext: ./backend
+      DockerTag: python3.12-ortools
+
+  VerifyFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: backend/
+      Handler: functions.verify.handler.lambda_handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ShaadiTable
+
+  InfeasibleFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: backend/
+      Handler: functions.infeasible.handler.lambda_handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ShaadiTable
+
+  SeatingStateMachine:
+    Type: AWS::Serverless::StateMachine
+    Properties:
+      Type: STANDARD
+      DefinitionUri: statemachine/seating.asl.json
+      DefinitionSubstitutions:
+        ValidateFunctionArn: !GetAtt ValidateFunction.Arn
+        ParseRulesFunctionArn: !GetAtt ParseRulesFunction.Arn
+        SolveFunctionArn: !GetAtt SolveFunction.Arn
+        VerifyFunctionArn: !GetAtt VerifyFunction.Arn
+        InfeasibleFunctionArn: !GetAtt InfeasibleFunction.Arn
+        ShaadiTableName: !Ref ShaadiTable
+        NotificationTopicArn: !Ref NotificationTopic
+      Policies:
+        - LambdaInvokePolicy:
+            FunctionName: !Ref ValidateFunction
+        - LambdaInvokePolicy:
+            FunctionName: !Ref ParseRulesFunction
+        - LambdaInvokePolicy:
+            FunctionName: !Ref SolveFunction
+        - LambdaInvokePolicy:
+            FunctionName: !Ref VerifyFunction
+        - LambdaInvokePolicy:
+            FunctionName: !Ref InfeasibleFunction
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ShaadiTable
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt NotificationTopic.TopicName
+
+  ShaadiHttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: $default
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 20
+        ThrottlingRateLimit: 10
+      CorsConfiguration:
+        AllowOrigins:
+          - !Ref AllowedOrigin
+        AllowMethods:
+          - GET
+          - POST
+          - OPTIONS
+        AllowHeaders:
+          - Content-Type
+          - Authorization
+
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: backend/
+      Handler: functions.api.handler.lambda_handler
+      Timeout: 30
+      Environment:
+        Variables:
+          STATE_MACHINE_ARN: !Ref SeatingStateMachine
+          UPLOAD_BUCKET: !Ref UploadBucket
+          BEDROCK_MODEL_ID: !Ref BedrockModelId
+          BEDROCK_REGION: !Ref BedrockRegion
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ShaadiTable
+        - StepFunctionsExecutionPolicy:
+            StateMachineName: !GetAtt SeatingStateMachine.Name
+        - Statement:
+            - Effect: Allow
+              Action:
+                - states:DescribeExecution
+                - states:GetExecutionHistory
+              Resource: !Sub 'arn:aws:states:${AWS::Region}:${AWS::AccountId}:execution:${SeatingStateMachine.Name}:*'
+            - Effect: Allow
+              Action:
+                - bedrock:InvokeModel
+                - bedrock:Converse
+              Resource:
+                - 'arn:aws:bedrock:*::foundation-model/*'
+                - !Sub 'arn:aws:bedrock:${BedrockRegion}:${AWS::AccountId}:inference-profile/*'
+            - Effect: Allow
+              Action:
+                - s3:PutObject
+                - s3:GetObject
+              Resource: !Sub '${UploadBucket.Arn}/*'
+            - Effect: Allow
+              Action:
+                - textract:DetectDocumentText
+              Resource: '*'
+      Events:
+        Health:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShaadiHttpApi
+            Path: /health
+            Method: GET
+        ListEvents:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShaadiHttpApi
+            Path: /events
+            Method: GET
+        CreateEvent:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShaadiHttpApi
+            Path: /events
+            Method: POST
+        GetEvent:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShaadiHttpApi
+            Path: /events/{id}
+            Method: GET
+        ImportGuests:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShaadiHttpApi
+            Path: /events/{id}/guests
+            Method: POST
+        AddRules:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShaadiHttpApi
+            Path: /events/{id}/rules
+            Method: POST
+        StartSolve:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShaadiHttpApi
+            Path: /events/{id}/solve
+            Method: POST
+        LateRsvp:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShaadiHttpApi
+            Path: /events/{id}/rsvp
+            Method: POST
+        GetPlan:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShaadiHttpApi
+            Path: /events/{id}/plan
+            Method: GET
+        GetRun:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShaadiHttpApi
+            Path: /runs/{runId}
+            Method: GET
+        UploadUrl:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShaadiHttpApi
+            Path: /events/{id}/upload-url
+            Method: POST
+        ExtractGuests:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShaadiHttpApi
+            Path: /events/{id}/extract-guests
+            Method: POST
+
+Outputs:
+  ApiUrl:
+    Description: Base URL of the HTTP API
+    Value: !Sub 'https://${ShaadiHttpApi}.execute-api.${AWS::Region}.amazonaws.com'
+  StateMachineArn:
+    Description: Step Functions State Machine ARN
+    Value: !Ref SeatingStateMachine
+  DynamoTableName:
+    Description: DynamoDB Table Name
+    Value: !Ref ShaadiTable
+  NotificationTopicArn:
+    Description: SNS Notification Topic ARN
+    Value: !Ref NotificationTopic
+  UploadBucketName:
+    Description: S3 Bucket for guest list uploads
+    Value: !Ref UploadBucket

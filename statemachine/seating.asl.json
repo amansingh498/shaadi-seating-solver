@@ -1,0 +1,250 @@
+{
+  "Comment": "Shaadi Seating Solver orchestration workflow: Validate -> (Bedrock NL Rules) -> CP-SAT Solve -> Verify -> DynamoDB Save -> SNS Notify",
+  "StartAt": "ValidateInput",
+  "States": {
+    "ValidateInput": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${ValidateFunctionArn}",
+        "Payload.$": "$"
+      },
+      "ResultSelector": {
+        "payload.$": "$.Payload"
+      },
+      "OutputPath": "$.payload",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 2,
+          "BackoffRate": 2.0
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "ResultPath": "$.errorInfo",
+          "Next": "InfeasibleReport"
+        }
+      ],
+      "Next": "HasNaturalLanguageRules"
+    },
+    "HasNaturalLanguageRules": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.hasNlRules",
+          "BooleanEquals": true,
+          "Next": "ParseRulesWithBedrock"
+        }
+      ],
+      "Default": "SolveSeating"
+    },
+    "ParseRulesWithBedrock": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${ParseRulesFunctionArn}",
+        "Payload.$": "$"
+      },
+      "ResultSelector": {
+        "payload.$": "$.Payload"
+      },
+      "OutputPath": "$.payload",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.TooManyRequestsException",
+            "States.TaskFailed"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 2,
+          "BackoffRate": 2.0
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "ResultPath": "$.bedrockFallback",
+          "Next": "FallbackStructuredOnly"
+        }
+      ],
+      "Next": "SolveSeating"
+    },
+    "FallbackStructuredOnly": {
+      "Type": "Pass",
+      "Comment": "Gracefully continue with structured rules if Bedrock parsing fails or is unavailable.",
+      "Next": "SolveSeating"
+    },
+    "SolveSeating": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "TimeoutSeconds": 55,
+      "Parameters": {
+        "FunctionName": "${SolveFunctionArn}",
+        "Payload.$": "$"
+      },
+      "ResultSelector": {
+        "payload.$": "$.Payload"
+      },
+      "OutputPath": "$.payload",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 2,
+          "BackoffRate": 2.0
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "ResultPath": "$.errorInfo",
+          "Next": "InfeasibleReport"
+        }
+      ],
+      "Next": "VerifyPlan"
+    },
+    "VerifyPlan": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${VerifyFunctionArn}",
+        "Payload.$": "$"
+      },
+      "ResultSelector": {
+        "payload.$": "$.Payload"
+      },
+      "OutputPath": "$.payload",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 2,
+          "BackoffRate": 2.0
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "ResultPath": "$.errorInfo",
+          "Next": "InfeasibleReport"
+        }
+      ],
+      "Next": "SavePlan"
+    },
+    "SavePlan": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::dynamodb:putItem",
+      "Parameters": {
+        "TableName": "${ShaadiTableName}",
+        "Item.$": "$.dynamoPlanItem"
+      },
+      "ResultPath": "$.savePlanResult",
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "ResultPath": "$.errorInfo",
+          "Next": "InfeasibleReport"
+        }
+      ],
+      "Next": "MarkRunSucceeded"
+    },
+    "MarkRunSucceeded": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::dynamodb:updateItem",
+      "Parameters": {
+        "TableName": "${ShaadiTableName}",
+        "Key": {
+          "PK": { "S.$": "States.Format('EVENT#{}', $.eventId)" },
+          "SK": { "S.$": "States.Format('RUN#{}', $.runId)" }
+        },
+        "UpdateExpression": "SET #st = :st, currentStep = :cs, planVersion = :pv, movedCount = :mc, hardViolations = :hv, softSatisfactionPct = :sp, warmPriorityScore = :wp, solveTimeMs = :stm, solverEngine = :se, completedAt = :ca",
+        "ExpressionAttributeNames": {
+          "#st": "status"
+        },
+        "ExpressionAttributeValues": {
+          ":st": { "S": "SUCCEEDED" },
+          ":cs": { "S": "Saved" },
+          ":pv": { "N.$": "States.JsonToString($.version)" },
+          ":mc": { "N.$": "States.JsonToString($.score.moved_count)" },
+          ":hv": { "N.$": "States.JsonToString($.score.hard_violations)" },
+          ":sp": { "N.$": "States.JsonToString($.score.soft_satisfaction_pct)" },
+          ":wp": { "N.$": "States.JsonToString($.score.warm_priority_score)" },
+          ":stm": { "N.$": "States.JsonToString($.solveTimeMs)" },
+          ":se": { "S.$": "$.solverEngine" },
+          ":ca": { "S.$": "$.completedAt" }
+        }
+      },
+      "ResultPath": "$.markRunResult",
+      "Next": "ShouldNotify"
+    },
+    "ShouldNotify": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.shouldNotify",
+          "BooleanEquals": true,
+          "Next": "NotifyPlanner"
+        }
+      ],
+      "Default": "Success"
+    },
+    "NotifyPlanner": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::sns:publish",
+      "Parameters": {
+        "TopicArn": "${NotificationTopicArn}",
+        "Subject.$": "$.snsSubject",
+        "Message.$": "$.snsMessage"
+      },
+      "ResultPath": "$.snsResult",
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "ResultPath": "$.snsError",
+          "Next": "Success"
+        }
+      ],
+      "Next": "Success"
+    },
+    "Success": {
+      "Type": "Succeed"
+    },
+    "InfeasibleReport": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${InfeasibleFunctionArn}",
+        "Payload.$": "$"
+      },
+      "ResultSelector": {
+        "payload.$": "$.Payload"
+      },
+      "OutputPath": "$.payload",
+      "Next": "FailWithReport"
+    },
+    "FailWithReport": {
+      "Type": "Fail",
+      "Error": "SeatingPlanFailed",
+      "Cause": "See RUN record in DynamoDB for detailed infeasibility or verification reasons."
+    }
+  }
+}
