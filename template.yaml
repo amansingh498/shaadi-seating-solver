@@ -9,8 +9,8 @@ Parameters:
     Description: CORS allowed origin (set to Amplify Hosting URL in production)
   BedrockModelId:
     Type: String
-    Default: 'amazon.nova-lite-v1:0'
-    Description: Amazon Bedrock Converse API model ID
+    Default: 'apac.amazon.nova-lite-v1:0'
+    Description: Amazon Bedrock Converse API model or inference profile ID
   BedrockRegion:
     Type: String
     Default: 'ap-south-1'
