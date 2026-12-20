@@ -11,6 +11,8 @@ interface ImportGuestsModalProps {
   onImportJson: (guests: Guest[]) => Promise<void>;
 }
 
+const ENABLE_TEXTRACT = import.meta.env.VITE_ENABLE_TEXTRACT === 'true';
+
 const SAMPLE_CSV = `id,name,family_id,age_band,wheelchair,warm_priority,vip,side
 g001,Dadi Savitri Devi,FAM01,senior,false,true,true,groom
 g002,Dada Harishankar,FAM01,senior,false,true,true,groom
@@ -97,7 +99,9 @@ export const ImportGuestsModal: React.FC<ImportGuestsModalProps> = ({
           <div className="flex items-center gap-2">
             <Upload className="w-5 h-5 text-amber-700" />
             <h3 id="import-modal-title" className="text-base font-semibold text-stone-900">
-              Import Guest List (CSV, JSON, or Photo/PDF via Textract)
+              {ENABLE_TEXTRACT
+                ? 'Import Guest List (CSV, JSON, or Photo/PDF via Textract)'
+                : 'Import Guest List (CSV or JSON)'}
             </h3>
           </div>
           <button type="button" onClick={onClose} className="p-1.5 rounded-lg text-stone-500 hover:bg-stone-100">
@@ -108,8 +112,15 @@ export const ImportGuestsModal: React.FC<ImportGuestsModalProps> = ({
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
           <label className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl border-2 border-dashed border-stone-300 bg-stone-50 hover:bg-stone-100 cursor-pointer text-xs font-medium text-stone-700">
             <FileText className="w-4 h-4 text-amber-700" />
-            Choose `.csv`, `.json`, or image/PDF (AWS S3 + Textract)
-            <input type="file" accept=".csv,.json,.pdf,.png,.jpg,.jpeg" onChange={handleFile} className="hidden" />
+            {ENABLE_TEXTRACT
+              ? 'Choose .csv, .json, or image/PDF (AWS S3 + Textract)'
+              : 'Choose a .csv or .json guest list file'}
+            <input
+              type="file"
+              accept={ENABLE_TEXTRACT ? '.csv,.json,.pdf,.png,.jpg,.jpeg' : '.csv,.json'}
+              onChange={handleFile}
+              className="hidden"
+            />
           </label>
 
           <textarea

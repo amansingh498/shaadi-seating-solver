@@ -35,16 +35,16 @@ export const ArchitectureModal: React.FC<ArchitectureModalProps> = ({ open, onCl
               <div className="font-semibold text-amber-900">Frontend &amp; Edge</div>
               <ul className="mt-1.5 space-y-1 list-disc pl-4">
                 <li><strong>AWS Amplify Hosting</strong>: React + Vite + Tailwind interactive hall UI</li>
-                <li><strong>API Gateway (HTTP API)</strong>: Throttled REST endpoints + CORS</li>
-                <li><strong>S3 + Textract</strong>: Optional guest list PDF/photo extraction</li>
+                <li><strong>API Gateway (HTTP API)</strong>: Throttled REST endpoints + locked CORS</li>
+                <li><strong>CSV / JSON Import</strong>: Bulk guest ingestion + 400-guest sample seed</li>
               </ul>
             </div>
 
             <div className="rounded-xl border border-orange-200 bg-orange-50/60 p-3">
-              <div className="font-semibold text-orange-900">Orchestration &amp; AI</div>
+              <div className="font-semibold text-orange-900">Orchestration &amp; Solver</div>
               <ul className="mt-1.5 space-y-1 list-disc pl-4">
-                <li><strong>AWS Step Functions (Standard)</strong>: Visual graph with Retry, Catch &amp; Choice</li>
-                <li><strong>Amazon Bedrock (Converse API)</strong>: Translates plain-English rules to JSON constraints</li>
+                <li><strong>AWS Step Functions (Standard)</strong>: Visual graph with Choice, Retry &amp; Catch</li>
+                <li><strong>Validate &amp; Prechecks</strong>: Early plain-language infeasibility checks</li>
                 <li><strong>Container Lambda (OR-Tools)</strong>: Python 3.12 CP-SAT solver with AddHint stability</li>
               </ul>
             </div>

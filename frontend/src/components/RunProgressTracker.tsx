@@ -6,9 +6,8 @@ interface RunProgressTrackerProps {
   run: RunStatus | null;
 }
 
-const WORKFLOW_STEPS = [
+const BASE_STEPS = [
   { id: 'ValidateInput', label: 'Validate' },
-  { id: 'ParseRulesWithBedrock', label: 'Bedrock NL' },
   { id: 'SolveSeating', label: 'CP-SAT Solve' },
   { id: 'VerifyPlan', label: 'Verify' },
   { id: 'Saved', label: 'DynamoDB & SNS' },
@@ -21,6 +20,9 @@ export const RunProgressTracker: React.FC<RunProgressTrackerProps> = ({ run }) =
 
   const enteredStates = new Set((run.steps || []).map((s) => s.state));
   const current = run.currentStep;
+  const workflowSteps = enteredStates.has('ParseRulesWithBedrock') || current === 'ParseRulesWithBedrock'
+    ? [BASE_STEPS[0], { id: 'ParseRulesWithBedrock', label: 'Bedrock NL' }, ...BASE_STEPS.slice(1)]
+    : BASE_STEPS;
 
   const getStepStatus = (stepId: string): 'done' | 'active' | 'skipped' | 'failed' | 'pending' => {
     if (run.status === 'FAILED') {
@@ -91,8 +93,8 @@ export const RunProgressTracker: React.FC<RunProgressTrackerProps> = ({ run }) =
         )}
       </div>
 
-      <div className="grid grid-cols-5 gap-2">
-        {WORKFLOW_STEPS.map((step) => {
+      <div className={`grid gap-2 ${workflowSteps.length === 5 ? 'grid-cols-5' : 'grid-cols-4'}`}>
+        {workflowSteps.map((step) => {
           const st = getStepStatus(step.id);
           return (
             <div
