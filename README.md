@@ -2,6 +2,9 @@
 
 **Winter Wedding Seating Optimization on AWS** — built for **WeMakeDevs × AWS Winter Hacks 2026**.
 
+- **Live App (AWS Amplify Hosting):** https://main.d3i18sc7mrym41.amplifyapp.com
+- **Backend Region:** `ap-south-1` (Mumbai)
+
 Indian winter weddings seat 300–500+ guests across complex banquet halls: elders and children need tables near radiant heaters away from cold door draughts, wheelchair users require 2-seat aisle clearance at accessible tables, feuding relatives must stay separated across the floor, and every late RSVP family shouldn't force a manual Excel reshuffle that upsets already-seated guests.
 
 ## Core Capabilities
@@ -10,7 +13,7 @@ Indian winter weddings seat 300–500+ guests across complex banquet halls: elde
 - **Independent Verifier Gate:** Separate Python module independently verifies `hard_violations == 0` before Step Functions writes any plan to DynamoDB.
 - **AWS Step Functions Visual Workflow:** Orchestrates `ValidateInput` → `HasNaturalLanguageRules` (`Choice`) → `ParseRulesWithBedrock` (`Retry` + fallback `Catch`) → `SolveSeating` → `VerifyPlan` → `SavePlan` (DynamoDB) → `NotifyPlanner` (SNS), plus `Catch → InfeasibleReport`.
 - **Interactive SVG Hall UI (React + Vite + Tailwind on Amplify):** Color-coded hall zones, radiant heaters, draughty entrances, guest search, table guest inspector, live Step Functions execution progress, and Late RSVP move-arrow diff view.
-- **Amazon Bedrock + S3/Textract + SNS:** Plain-English rule translation via Bedrock Converse API (preview + confirm), optional guest-list photo/PDF extraction via S3 + Textract, and SNS email notifications.
+- **Optional P1 Extensions (Feature-Gated):** Plain-English rule parsing via Amazon Bedrock Converse API (`VITE_ENABLE_BEDROCK=true`) and photo/PDF guest list extraction via S3 + Textract (`VITE_ENABLE_TEXTRACT=true`) are implemented in backend & frontend and gated off by default when an AWS account has Bedrock/Textract verification pending.
 
 ## Repository Structure
 
