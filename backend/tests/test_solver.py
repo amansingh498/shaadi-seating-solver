@@ -156,7 +156,7 @@ def test_400_guest_sample_initial_and_late_rsvp_stability() -> None:
             rules=rules,
             hall=hall,
             previous_assignments=res1.assignments,
-            time_limit_seconds=15.0,
+            time_limit_seconds=12.0,
         )
     )
     assert res2.feasible, f"Late RSVP solve failed: {res2.reasons}"
