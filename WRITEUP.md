@@ -34,7 +34,7 @@ Wedding planners and banquet halls seat 300 to 500+ guests manually in Excel. In
 ## 7. Links
 - **GitHub Repository:** https://github.com/amansingh498/shaadi-seating-solver
 - **Live App (AWS Amplify Hosting):** https://main.d3i18sc7mrym41.amplifyapp.com
-- **Demo Video (YouTube):** *(Add YouTube URL before final submission)*
+- **Demo Video (YouTube):** https://www.youtube.com/watch?v=RNnAx_o5-2M
 
 ## 8. What's Next
 - Plain-English constraint translation via Amazon Bedrock Converse API (scaffolded in `ParseRulesWithBedrock` with fallback `Catch`, awaiting account Bedrock enablement), photo/PDF guest list extraction via S3 + Textract, Cognito multi-planner auth, and printable PDF/QR table cards.

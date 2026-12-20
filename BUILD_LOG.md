@@ -18,7 +18,7 @@
 | 4. Late RSVP & diff | 10% | 21:34 – 22:15 | Done (live smoke test verified `moved_count=10`) |
 | 5. P1 extras (Bedrock, SNS) | 5% | 22:15 – 22:36 | SNS live; Bedrock & Textract cut/gated (pending AWS account verification) |
 | 6. Hardening & docs | 5% | 22:36 – 22:57 | Done (CORS locked, smoke test green, runbook & writeup ready) |
-| 7. Video, writeup & submission | 15% | 22:57 – 23:59 | In progress (ready for video recording & form submission) |
+| 7. Video, writeup & submission | 15% | 22:57 – 23:59 | Video uploaded & verified (`https://www.youtube.com/watch?v=RNnAx_o5-2M`); ready for form submit |
 
 ## Timestamped Progress
 
@@ -28,3 +28,4 @@
 - **2026-12-20 18:28 IST** — Deployed SAM stack `shaadi-seating-solver` to `ap-south-1` (`ApiUrl: https://w0y2qkmy9d.execute-api.ap-south-1.amazonaws.com`). End-to-end live `scripts/smoke.py` passed (`Plan v1`: 400 guests, `hard_violations=0`, `warm=83.2%`, `20.3s` in CloudWatch; `Plan v2`: 405 guests, `hard_violations=0`, `12.2s`, `moved_count=10`).
 - **2026-12-20 18:38 IST** — Deployed frontend to AWS Amplify Hosting (`https://main.d3i18sc7mrym41.amplifyapp.com`). Probed Bedrock (`ValidationException: Operation not allowed` / account verification pending) and Textract (`SubscriptionRequiredException`); per cut rules, gated Bedrock & Textract UI behind `VITE_ENABLE_BEDROCK`/`VITE_ENABLE_TEXTRACT` so zero unverified features appear in the demo path. Locked CORS `AllowedOrigin` to Amplify domain. Estimated AWS cost: <$0.50 (Free Tier / on-demand pay-per-use only, no NAT gateways or always-on compute).
 - **2026-12-20 18:56 IST** — Created AWS Budgets cost budget `ShaadiSeatingSolverMonthlyBudget` (`$20.0 USD/month`) with alerts at `25%` (`$5`) and `100%` (`$20`).
+- **2026-12-20 22:04 IST** — Demo video recorded, uploaded to YouTube (`https://www.youtube.com/watch?v=RNnAx_o5-2M`), verified signed-out via oEmbed, and linked in `WRITEUP.md` and `README.md`.

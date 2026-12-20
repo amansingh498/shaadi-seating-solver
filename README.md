@@ -3,6 +3,7 @@
 **Winter Wedding Seating Optimization on AWS** — built for **WeMakeDevs × AWS Winter Hacks 2026**.
 
 - **Live App (AWS Amplify Hosting):** https://main.d3i18sc7mrym41.amplifyapp.com
+- **Demo Video (YouTube):** https://www.youtube.com/watch?v=RNnAx_o5-2M
 - **Backend Region:** `ap-south-1` (Mumbai)
 
 Indian winter weddings seat 300–500+ guests across complex banquet halls: elders and children need tables near radiant heaters away from cold door draughts, wheelchair users require 2-seat aisle clearance at accessible tables, feuding relatives must stay separated across the floor, and every late RSVP family shouldn't force a manual Excel reshuffle that upsets already-seated guests.
