@@ -27,7 +27,6 @@ Globals:
   Function:
     Timeout: 25
     MemorySize: 256
-    Runtime: python3.12
     Environment:
       Variables:
         TABLE_NAME: !Ref ShaadiTable
@@ -98,6 +97,7 @@ Resources:
   ValidateFunction:
     Type: AWS::Serverless::Function
     Properties:
+      Runtime: python3.12
       CodeUri: backend/
       Handler: functions.validate.handler.lambda_handler
       Policies:
@@ -107,6 +107,7 @@ Resources:
   ParseRulesFunction:
     Type: AWS::Serverless::Function
     Properties:
+      Runtime: python3.12
       CodeUri: backend/
       Handler: functions.parse_rules.handler.lambda_handler
       Timeout: 30
@@ -145,6 +146,7 @@ Resources:
   VerifyFunction:
     Type: AWS::Serverless::Function
     Properties:
+      Runtime: python3.12
       CodeUri: backend/
       Handler: functions.verify.handler.lambda_handler
       Policies:
@@ -154,6 +156,7 @@ Resources:
   InfeasibleFunction:
     Type: AWS::Serverless::Function
     Properties:
+      Runtime: python3.12
       CodeUri: backend/
       Handler: functions.infeasible.handler.lambda_handler
       Policies:
@@ -210,6 +213,7 @@ Resources:
   ApiFunction:
     Type: AWS::Serverless::Function
     Properties:
+      Runtime: python3.12
       CodeUri: backend/
       Handler: functions.api.handler.lambda_handler
       Timeout: 30
